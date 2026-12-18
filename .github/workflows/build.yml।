@@ -1,0 +1,36 @@
+name: Build Bolo English APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+      - name: Unzip the newest BoloEnglish_N.zip if one is uploaded (otherwise build the files as they are)
+        run: |
+          Z=$(ls BoloEnglish_*.zip 2>/dev/null | sed 's/BoloEnglish_\([0-9]*\)\.zip/\1 &/' | sort -n | tail -1 | cut -d' ' -f2)
+          if [ -n "$Z" ]; then
+            echo "Using $Z"
+            rm -rf _build && mkdir _build && unzip -q "$Z" -d _build
+            cd _build/BoloEnglish 2>/dev/null || cd _build
+            echo "BUILD_DIR=$(pwd)" >> $GITHUB_ENV
+          else
+            echo "BUILD_DIR=$(pwd)" >> $GITHUB_ENV
+          fi
+      - name: Build
+        working-directory: ${{ env.BUILD_DIR }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BoloEnglish-apk
+          path: ${{ env.BUILD_DIR }}/app/build/outputs/apk/debug/*.apk
